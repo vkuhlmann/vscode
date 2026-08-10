@@ -1231,8 +1231,8 @@ export class SearchView extends ViewPane {
 		}
 	}
 
-	updateTextFromFindWidgetOrSelection({ allowUnselectedWord = true, allowSearchOnType = true }): boolean {
-		let activeEditor = this.editorService.activeTextEditorControl;
+	updateTextFromFindWidgetOrSelection({ allowUnselectedWord = true, allowSearchOnType = true }, editor?: IEditor): boolean {
+		let activeEditor = editor ?? this.editorService.activeTextEditorControl;
 		if (isCodeEditor(activeEditor) && !activeEditor?.hasTextFocus()) {
 			const controller = CommonFindController.get(activeEditor);
 			if (controller && controller.isFindInputFocused()) {
@@ -1244,7 +1244,7 @@ export class SearchView extends ViewPane {
 				?? activeEditor;
 		}
 
-		return this.updateTextFromSelection({ allowUnselectedWord, allowSearchOnType }, activeEditor);
+		return this.updateTextFromSelection({ allowUnselectedWord, allowSearchOnType }, activeEditor, editor !== undefined);
 	}
 
 	private updateTextFromFindWidget(controller: CommonFindController, { allowSearchOnType = true }): boolean {
@@ -1265,13 +1265,13 @@ export class SearchView extends ViewPane {
 		return true;
 	}
 
-	private updateTextFromSelection({ allowUnselectedWord = true, allowSearchOnType = true }, editor?: IEditor): boolean {
+	private updateTextFromSelection({ allowUnselectedWord = true, allowSearchOnType = true }, editor?: IEditor, usePreservedEditor = false): boolean {
 		const seedSearchStringFromSelection = this.configurationService.getValue<IEditorOptions>('editor').find!.seedSearchStringFromSelection;
 		if (!seedSearchStringFromSelection || seedSearchStringFromSelection === 'never') {
 			return false;
 		}
 
-		let selectedText = this.getSearchTextFromEditor(allowUnselectedWord, editor);
+		let selectedText = this.getSearchTextFromEditor(allowUnselectedWord, editor, usePreservedEditor);
 		if (selectedText === null) {
 			return false;
 		}
@@ -1451,8 +1451,8 @@ export class SearchView extends ViewPane {
 		}
 	}
 
-	private getSearchTextFromEditor(allowUnselectedWord: boolean, editor?: IEditor): string | null {
-		if (dom.isAncestorOfActiveElement(this.getContainer())) {
+	private getSearchTextFromEditor(allowUnselectedWord: boolean, editor?: IEditor, usePreservedEditor = false): string | null {
+		if (!usePreservedEditor && dom.isAncestorOfActiveElement(this.getContainer())) {
 			return null;
 		}
 

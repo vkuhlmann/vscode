@@ -21,6 +21,8 @@ import { IConfigurationResolverService } from '../../../services/configurationRe
 import { IHistoryService } from '../../../services/history/common/history.js';
 import { OpenSearchEditorArgs } from '../../searchEditor/browser/searchEditor.contribution.js';
 import { Schemas } from '../../../../base/common/network.js';
+import { ICodeEditorService } from '../../../../editor/browser/services/codeEditorService.js';
+import { IEditorService } from '../../../services/editor/common/editorService.js';
 
 
 export const category = nls.localize2('search', "Search");
@@ -95,6 +97,8 @@ export async function findInFilesCommand(accessor: ServicesAccessor, _args: IFin
 	const searchConfig = accessor.get(IConfigurationService).getValue<ISearchConfiguration>().search;
 	const viewsService = accessor.get(IViewsService);
 	const commandService = accessor.get(ICommandService);
+	const mode = searchConfig?.mode;
+	const editor = mode === 'view' && typeof _args.query !== 'string' ? accessor.get(ICodeEditorService).getFocusedCodeEditor() ?? accessor.get(IEditorService).activeTextEditorControl : undefined;
 	const args: IFindInFilesArgs = {};
 	if (Object.keys(_args).length !== 0) {
 		// resolve variables in the same way as in
@@ -116,25 +120,23 @@ export async function findInFilesCommand(accessor: ServicesAccessor, _args: IFin
 		}
 	}
 
-	const mode = searchConfig?.mode;
 	if (mode === 'view') {
-		openSearchView(viewsService, false).then(async openedView => {
-			if (openedView) {
-				await timeout(2000);
-				const searchAndReplaceWidget = openedView.searchAndReplaceWidget;
-				searchAndReplaceWidget.toggleReplace(typeof args.replace === 'string');
-				let updatedText = false;
-				if (typeof args.query !== 'string') {
-					updatedText = openedView.updateTextFromFindWidgetOrSelection({ allowUnselectedWord: typeof args.replace !== 'string' });
-				}
-				openedView.setSearchParameters(args);
-				if (typeof args.showIncludesExcludes === 'boolean') {
-					openedView.toggleQueryDetails(false, args.showIncludesExcludes);
-				}
-
-				openedView.searchAndReplaceWidget.focus(undefined, updatedText, updatedText);
+		const openedView = await openSearchView(viewsService, false);
+		if (openedView) {
+			await timeout(2000);
+			const searchAndReplaceWidget = openedView.searchAndReplaceWidget;
+			searchAndReplaceWidget.toggleReplace(typeof args.replace === 'string');
+			let updatedText = false;
+			if (typeof args.query !== 'string') {
+				updatedText = openedView.updateTextFromFindWidgetOrSelection({ allowUnselectedWord: typeof args.replace !== 'string' }, editor);
 			}
-		});
+			openedView.setSearchParameters(args);
+			if (typeof args.showIncludesExcludes === 'boolean') {
+				openedView.toggleQueryDetails(false, args.showIncludesExcludes);
+			}
+
+			openedView.searchAndReplaceWidget.focus(undefined, updatedText, updatedText);
+		}
 	} else {
 		const convertArgs = (args: IFindInFilesArgs): OpenSearchEditorArgs => ({
 			location: mode === 'newEditor' ? 'new' : 'reuse',

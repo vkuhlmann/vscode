@@ -24,6 +24,19 @@ import { ISearchTreeFileMatch, ISearchTreeMatch, FileMatchOrMatch } from '../../
 import { NotebookCompatibleFileMatch } from '../../browser/notebookSearch/notebookSearchModel.js';
 import { INotebookFileInstanceMatch } from '../../browser/notebookSearch/notebookSearchModelBase.js';
 import { MatchImpl } from '../../browser/searchTreeModel/match.js';
+import { mock } from '../../../../../base/test/common/mock.js';
+import { ICodeEditor } from '../../../../../editor/browser/editorBrowser.js';
+import { ICodeEditorService } from '../../../../../editor/browser/services/codeEditorService.js';
+import { IEditor } from '../../../../../editor/common/editorCommon.js';
+import { ICommandService } from '../../../../../platform/commands/common/commands.js';
+import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
+import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
+import { IEditorService } from '../../../../services/editor/common/editorService.js';
+import { IViewsService } from '../../../../services/views/common/viewsService.js';
+import { IView } from '../../../../common/views.js';
+import { findInFilesCommand } from '../../browser/searchActionsBase.js';
+import { SearchView } from '../../browser/searchView.js';
+import { SearchWidget } from '../../browser/searchWidget.js';
 
 suite('Search Actions', () => {
 
@@ -100,6 +113,41 @@ suite('Search Actions', () => {
 
 		const actual = await getLastNodeFromSameType(tree, aMatch(fileMatch1));
 		assert.strictEqual(data[5], actual);
+	});
+
+	test('Find in Files preserves the focused editor while opening the Search view', async () => {
+		const editor = new class extends mock<ICodeEditor>() { };
+		let focusedEditor: ICodeEditor | null = editor;
+		let editorUsedForSelection: IEditor | undefined;
+		const searchWidget = new class extends mock<SearchWidget>() {
+			override toggleReplace(): void { }
+			override focus(): void { }
+		};
+		const searchView = new class extends mock<SearchView>() {
+			override get searchAndReplaceWidget(): SearchWidget { return searchWidget; }
+			override updateTextFromFindWidgetOrSelection(_options: { allowUnselectedWord?: boolean; allowSearchOnType?: boolean }, activeEditor?: IEditor): boolean {
+				editorUsedForSelection = activeEditor;
+				return true;
+			}
+			override setSearchParameters(): void { }
+		};
+
+		instantiationService.stub(IConfigurationService, new TestConfigurationService({ search: { mode: 'view' } }));
+		instantiationService.stub(ICommandService, new class extends mock<ICommandService>() { });
+		instantiationService.stub(ICodeEditorService, new class extends mock<ICodeEditorService>() {
+			override getFocusedCodeEditor(): ICodeEditor | null { return focusedEditor; }
+		});
+		instantiationService.stub(IEditorService, new class extends mock<IEditorService>() { });
+		instantiationService.stub(IViewsService, new class extends mock<IViewsService>() {
+			override async openView<T extends IView>(): Promise<T> {
+				focusedEditor = null;
+				return searchView as unknown as T;
+			}
+		});
+
+		await instantiationService.invokeFunction(findInFilesCommand);
+
+		assert.strictEqual(editorUsedForSelection, editor);
 	});
 
 	test('get next element to focus after removing a file match when it is only match', async function () {

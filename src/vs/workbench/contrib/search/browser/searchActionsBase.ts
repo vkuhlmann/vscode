@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as DOM from '../../../../base/browser/dom.js';
+import { timeout } from '../../../../base/common/async.js';
 import * as nls from '../../../../nls.js';
 import * as SearchEditorConstants from '../../searchEditor/browser/constants.js';
 import { WorkbenchCompressibleAsyncDataTree } from '../../../../platform/list/browser/listService.js';
@@ -117,8 +118,9 @@ export async function findInFilesCommand(accessor: ServicesAccessor, _args: IFin
 
 	const mode = searchConfig?.mode;
 	if (mode === 'view') {
-		openSearchView(viewsService, false).then(openedView => {
+		openSearchView(viewsService, false).then(async openedView => {
 			if (openedView) {
+				await timeout(2000);
 				const searchAndReplaceWidget = openedView.searchAndReplaceWidget;
 				searchAndReplaceWidget.toggleReplace(typeof args.replace === 'string');
 				let updatedText = false;

@@ -130,8 +130,10 @@ suite('debugConfigurationManager', () => {
 		assert.strictEqual((resultConfig as any).configurationResolved, true, 'Configuration should be updated by test provider');
 	});
 
-	test('uses remote target OS when computing visible configurations', async () => {
-		class LinuxRemoteAgentService extends TestRemoteAgentService {
+	test('uses remote target OS when selecting and computing visible configurations', async () => {
+		const remoteOperatingSystem = OS === OperatingSystem.Linux ? OperatingSystem.Windows : OperatingSystem.Linux;
+		const remotePlatform = remoteOperatingSystem === OperatingSystem.Windows ? 'windows' : 'linux';
+		class RemoteAgentService extends TestRemoteAgentService {
 			override async getEnvironment(): Promise<IRemoteAgentEnvironment> {
 				return {
 					pid: 1,
@@ -147,7 +149,7 @@ suite('debugConfigurationManager', () => {
 					workspaceStorageHome: URI.file('/remote/workspace-storage'),
 					localHistoryHome: URI.file('/remote/local-history'),
 					userHome: URI.file('/remote/home'),
-					os: OperatingSystem.Linux,
+					os: remoteOperatingSystem,
 					arch: 'x64',
 					marks: [],
 					useHostProxy: false,
@@ -160,23 +162,27 @@ suite('debugConfigurationManager', () => {
 			}
 		}
 
-		remoteAgentService = new LinuxRemoteAgentService();
+		remoteAgentService = new RemoteAgentService();
 		contextService = new TestContextService();
 		configurationService.setUserConfiguration('launch', {
 			version: '0.2.0',
 			configurations: [
+				{ type: 'node', request: 'launch', name: 'remote-hidden', [remotePlatform]: { presentation: { hidden: true } } },
 				{ type: 'node', request: 'launch', name: 'visible', presentation: { hidden: false } },
-				{ type: 'node', request: 'launch', name: 'linux-hidden', linux: { presentation: { hidden: true } } }
 			]
 		});
 		disposables.delete(_debugConfigurationManager);
 		_debugConfigurationManager = createConfigurationManager();
 
-		if (OS !== OperatingSystem.Linux) {
-			await Event.toPromise(_debugConfigurationManager.onDidSelectConfiguration);
-		}
+		await Event.toPromise(_debugConfigurationManager.onDidSelectConfiguration);
 
-		assert.deepStrictEqual(_debugConfigurationManager.getAllConfigurations().map(({ name }) => name), ['visible']);
+		assert.deepStrictEqual({
+			configurations: _debugConfigurationManager.getAllConfigurations().map(({ name }) => name),
+			selected: _debugConfigurationManager.selectedConfiguration.name
+		}, {
+			configurations: ['visible'],
+			selected: 'visible'
+		});
 	});
 
 	test('ignores null entries in launch configurations', () => {

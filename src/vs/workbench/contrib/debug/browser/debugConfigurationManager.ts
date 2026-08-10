@@ -100,11 +100,18 @@ export class ConfigurationManager implements IConfigurationManager {
 	}
 
 	private resolveTargetOperatingSystem(): void {
-		this.remoteAgentService.getEnvironment().then(environment => {
+		this.remoteAgentService.getEnvironment().then(async environment => {
 			const targetOperatingSystem = environment?.os ?? OS;
 			if (this.targetOperatingSystem !== targetOperatingSystem) {
 				this.targetOperatingSystem = targetOperatingSystem;
-				this._onDidSelectConfigurationName.fire();
+				const previousLaunch = this.selectedLaunch;
+				const previousName = this.selectedName;
+				if (this.selectedLaunch && !this.selectedDynamic) {
+					await this.selectConfiguration(this.selectedLaunch, this.selectedName);
+				}
+				if (this.selectedLaunch === previousLaunch && this.selectedName === previousName) {
+					this._onDidSelectConfigurationName.fire();
+				}
 			}
 		}, () => {
 			// Ignore remote environment failures and fall back to the local OS.
